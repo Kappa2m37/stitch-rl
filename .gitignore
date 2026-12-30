@@ -1,0 +1,18 @@
+# data, training runs and aggregated results stay local
+data/
+runs/
+results/
+checkpoints/
+wandb/
+*.pt
+*.pth
+*.npz
+.env
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/

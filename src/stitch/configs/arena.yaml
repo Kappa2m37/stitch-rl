@@ -1,0 +1,135 @@
+# AntSoccer Arena (OGBench), settings of the main experiments.
+env: arena
+
+demos:
+  dataset: data/ogbench/antsoccer-arena-navigate-v0.npz  # path from the repository root
+  min_change: 0.5            # drop steps whose state change is below this share of the mean; null = keep all
+  min_segment: 6             # drop pieces with fewer actions than this
+
+tokenizer:                   # actions -> tokens
+  seed: 8                    # k-means seed; every seed gives another pool of candidate skills
+  codes: 64                  # number of action tokens
+  transform: smooth          # raw | smooth | whiten
+  smooth_window: 3           # smooth: number of steps in the centred moving average (odd)
+  whiten_strength: 1.0       # whiten: 1 = full whitening, 0.5 = half, 0 = none
+  whiten_shrinkage: 0.01     # whiten: pull of the covariance towards a multiple of the identity
+  decode: center             # action played for a token: the cluster centre, or the mean of all actions with this token (smooth has its own rule)
+  fit_on: kept               # all = every demonstrated action, kept = only those that pass the demos filter (needed by smooth)
+  fit_samples: 200000        # k-means sees at most this many actions
+  n_init: 3
+  max_iter: 300
+
+bpe:                         # tokens -> vocabulary of token sequences
+  merges: 20000
+  min_count: 5               # stop when the most frequent pair is rarer than this
+
+candidates:                  # vocabulary -> candidate skills
+  length_rule: fixed         # fixed = min_length to max_length | auto = 13 to 15 if the demonstrations allow it (skills/length.py)
+  min_length: 6              # environment steps
+  max_length: 10
+  min_occurrences: 10
+  max_count: 1500            # candidates kept, in merge order
+  samples: 2000              # occurrences used per candidate for its statistics
+  sample_seed: 0
+
+eligibility:                 # which candidates may enter the library
+  mobility_percentile: 25    # keep candidates that move at least as far as this percentile; null = off
+  mobility_top: null         # or keep this many candidates that move farthest; null = off
+  mobility_samples: {ant: 2000, ball: null}  # occurrences averaged per tracked object; null = all
+  max_fallen: 0.5            # drop candidates that start upside down in more than this share; null = off
+
+score:                       # which eligible candidates are preferred
+  name: achg                 # handoff | ach | achg | frequency | random
+  weight_f: 1.0              # bonus for frequent skills (F)
+  weight_d: 2.0              # penalty for spread-out end states (D)
+  weight_c: 2.0              # bonus for ending where many skills start (C)
+  weight_s: 2.0              # achg: bonus for spread-out start states (S)
+  reference_points: 30000    # C: number of skill starts that define "where skills start"
+  neighbors: 10              # C: k of the nearest-neighbour density
+  start_draw: own            # achg: S is measured on its own random occurrences, or on those of D (shared)
+  shuffle: all               # random: deal the handoff scores to the eligible candidates or to all
+  shuffle_draw: 0            # random: number of the shuffle (one tokenizer seed can have several)
+
+selection:                   # scored candidates -> library
+  rule: grouped              # grouped = best of every behaviour group, then fill up | longest = SaS baseline | most_frequent
+  library_size: 32
+  groups: 16
+  group_samples: null        # occurrences averaged for the grouping features; null = all
+  group_n_init: 20
+  group_seed: 0
+  similarity_weight: 1.0     # fill up by score - weight * similarity to the closest chosen skill
+
+rl:                          # library -> high-level policy (discrete SAC)
+  seed: 72
+  device: cpu
+  steps: 6000000             # environment steps
+  discount: 0.999
+  discount_per: step         # skill = once per skill | step = discount ** (steps of the skill)
+  hidden: 128
+  layers: 2
+  activation: leaky_relu     # leaky_relu | relu
+  learning_rate: 0.00005
+  target_rate: 0.005         # Polyak rate of the target critics
+  grad_clip: 10.0
+  target_clip: null          # clamp of the TD target; null = off
+  target_entropy: 0.5        # share of the largest possible entropy, ln(library_size)
+  alpha_init: 0.03           # entropy temperature
+  alpha_min: 0.003
+  alpha_max: 0.05
+  batch: 128
+  buffer: 200000
+  update_every: null         # environment steps per gradient update; null = one update per skill
+  warmup: 20000              # random skills and no updates before this many ...
+  warmup_unit: steps         # ... transitions in the buffer, or environment steps
+  hindsight: 4               # copies per transition with another goal; 0 = off
+  hindsight_first: false     # add the copies before or after the update that follows the last skill
+  log_every: 20000           # environment steps between two lines of training statistics
+
+evaluation:                  # always greedy and without reward shaping
+  every: 500000
+  episodes: 20               # per official task, during training
+  final_episodes: 20         # per official task, in the last `final_evaluations` evaluations and in evaluate.py
+  final_evaluations: 1       # results.json: final_success = mean of these, learning_speed = mean of all
+  seed: 1838000
+  keep_checkpoints: 2        # one checkpoint is written at every evaluation; the newest ones are kept
+
+task:
+  task_ids: [1, 2, 3, 4, 5]
+  episode_steps: 1000
+  reset_seed: 1818000        # training episode i of a run starts from reset_seed + 1000000 * rl.seed + i
+  goal_radius: 0.5           # the simulator's own success radius (metres)
+  goal_reward: 10.0
+  ball_weight: 0.1           # potential = -(ball_weight * |ball - goal|
+  approach_weight: 0.035     #              + approach_weight * |ant - point behind the ball|)
+  behind_gap: 0.9            # the point behind the ball, as seen from the goal (metres from the ball)
+  push_radius: 1.2           # closer than this to that point, the observed target moves ...
+  push_lookahead: 1.2        # ... to a point this far in front of the ball
+  behind_range: [-0.8, 20.8]  # the point behind the ball stays inside the arena
+  position_scale: 2.0        # divisors of the relative positions and velocities in the observation
+  velocity_scale: 5.0
+  arena_center: 10.0         # absolute positions are given as (x - center) / scale
+  arena_scale: 12.0
+  full_task_fraction: 0.2    # share of the training steps spent on the official tasks
+  frontier_probability: 0.7  # other episodes: probability of the hardest unlocked level ...
+  frontier_window: 100       # ... which is followed by the next level when, over this many episodes ...
+  frontier_trials: 50        # ... (at least this many) ...
+  frontier_success: 0.6      # ... this share succeeded
+  starts_file: runs/stitch/arena_starts.npz  # start states of the levels; built on first use (minutes)
+  starts_seed: 1808000
+  starts_per_level: 128
+  starts_attempts: 10000
+  starts_range: [1.0, 19.0]
+  near_levels:               # easiest first: distances (metres) ball-goal and ant-ball, angles (degrees)
+    - {ball_goal: [0.65, 1.0], ant_ball: [0.7, 1.2], angle: 30, heading: 15, steps: 120}
+    - {ball_goal: [1.0, 2.0], ant_ball: [0.7, 1.2], angle: 30, heading: 30, steps: 200}
+    - {ball_goal: [2.0, 3.0], ant_ball: [0.7, 1.5], angle: 60, heading: 45, steps: 300}
+    - {ball_goal: [3.0, 4.0], ant_ball: [0.7, 1.5], angle: 90, heading: 90, steps: 400}
+    - {ball_goal: [1.0, 2.0], ant_ball: [1.5, 2.5], angle: 90, heading: 90, steps: 400}
+    - {ball_goal: [1.0, 2.0], ant_ball: [2.5, 4.0], angle: 135, heading: 135, steps: 600}
+    - {ball_goal: [1.0, 2.0], ant_ball: [4.0, 8.0], angle: 180, heading: 180, steps: 800}
+  official_levels:           # official starts; the goal is moved to a distance or to a share of the way
+    - {goal_distance: [1.0, 2.0], goal_fraction: null}
+    - {goal_distance: null, goal_fraction: 0.25}
+    - {goal_distance: null, goal_fraction: 0.5}
+    - {goal_distance: null, goal_fraction: 0.75}
+    - {goal_distance: null, goal_fraction: 1.0}

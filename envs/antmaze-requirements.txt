@@ -1,0 +1,19 @@
+# Python 3.10. Versions = the environment the reported results were produced with.
+# PyTorch CUDA 12.1 wheel; for CPU-only machines drop the +cu121 suffix and the extra index.
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.5.1+cu121
+gymnasium==1.4.0
+gymnasium-robotics==1.4.2
+mujoco==3.17.0
+minari[hdf5,hf]==0.5.3
+numpy==2.2.6
+scipy==1.15.3
+scikit-learn==1.7.2
+matplotlib==3.10.9
+pandas==2.3.3
+Pillow==12.3.0
+h5py==3.16.0
+tensorboard==2.21.0
+# rendering videos only
+glfw==2.11.0
+PyOpenGL==3.1.10

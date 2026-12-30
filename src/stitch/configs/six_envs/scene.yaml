@@ -1,0 +1,5 @@
+# OGBench scene, same recipe as pointmaze.yaml.
+extends: pointmaze
+
+demos:
+  dataset: scene-play-v0

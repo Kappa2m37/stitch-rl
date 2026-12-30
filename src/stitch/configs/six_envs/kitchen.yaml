@@ -1,0 +1,15 @@
+# Franka Kitchen with the recipe of the ablations over six environments.
+# Other than ../kitchen.yaml: the gate is a percentile, and the skill length is measured.
+extends: ../kitchen
+
+candidates:
+  length_rule: auto          # measured on these demonstrations: 13 to 15 steps
+  min_length: 6              # used if the rule does not choose long skills
+  max_length: 10
+
+eligibility:
+  mobility_top: null
+  mobility_percentile: 30
+
+rl:
+  seed: 0

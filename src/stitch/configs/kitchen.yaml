@@ -1,0 +1,112 @@
+# Franka Kitchen (D4RL mixed), settings of the main experiments.
+# The environment variable MINARI_DATASETS_PATH says where Minari keeps the data set.
+#
+# The report also uses a second recipe without whitening and with shorter skills:
+#   tokenizer.transform=raw tokenizer.n_init=10 tokenizer.max_iter=1000
+#   candidates.min_length=6 candidates.max_length=10
+#   eligibility.mobility_top=null eligibility.mobility_percentile=70
+env: kitchen
+
+demos:
+  dataset: D4RL/kitchen/mixed-v2
+  min_change: null           # drop steps whose state change is below this share of the mean; null = keep all
+  min_segment: 10            # drop pieces with fewer actions than this
+
+tokenizer:                   # actions -> tokens
+  seed: 0                    # k-means seed; every seed gives another pool of candidate skills
+  codes: 18                  # number of action tokens
+  transform: whiten          # raw | smooth | whiten
+  smooth_window: 3           # smooth: number of steps in the centred moving average (odd)
+  whiten_strength: 0.5       # whiten: 1 = full whitening, 0.5 = half, 0 = none
+  whiten_shrinkage: 0.01     # whiten: pull of the covariance towards a multiple of the identity
+  decode: center             # action played for a token: the cluster centre, or the mean of all actions with this token (smooth has its own rule)
+  fit_on: kept               # all = every demonstrated action, kept = only those that pass the demos filter (needed by smooth)
+  fit_samples: 200000        # k-means sees at most this many actions
+  n_init: 3
+  max_iter: 300
+
+bpe:                         # tokens -> vocabulary of token sequences
+  merges: 20000
+  min_count: 5               # stop when the most frequent pair is rarer than this
+
+candidates:                  # vocabulary -> candidate skills
+  length_rule: fixed         # fixed = min_length to max_length | auto = 13 to 15 if the demonstrations allow it (skills/length.py)
+  min_length: 13             # environment steps
+  max_length: 15
+  min_occurrences: 10
+  max_count: 1500            # candidates kept, in merge order
+  samples: 2000              # occurrences used per candidate for its statistics
+  sample_seed: 0
+
+eligibility:                 # which candidates may enter the library
+  mobility_percentile: null  # keep candidates that move at least as far as this percentile; null = off
+  mobility_top: 48           # or keep this many candidates that move farthest; null = off
+  mobility_samples: {scene: 2000}  # occurrences averaged per tracked object; null = all
+  max_fallen: null           # drop candidates that start upside down in more than this share; null = off
+
+score:                       # which eligible candidates are preferred
+  name: handoff              # handoff | ach | achg | frequency | random
+  weight_f: 1.0              # bonus for frequent skills (F)
+  weight_d: 2.0              # penalty for spread-out end states (D)
+  weight_c: 2.0              # bonus for ending where many skills start (C)
+  weight_s: 2.0              # achg: bonus for spread-out start states (S)
+  reference_points: 30000    # C: number of skill starts that define "where skills start"
+  neighbors: 10              # C: k of the nearest-neighbour density
+  start_draw: shared         # achg: S is measured on its own random occurrences, or on those of D (shared)
+  shuffle: all               # random: deal the handoff scores to the eligible candidates or to all
+  shuffle_draw: 0            # random: number of the shuffle (one tokenizer seed can have several)
+
+selection:                   # scored candidates -> library
+  rule: grouped              # grouped = best of every behaviour group, then fill up | longest = SaS baseline | most_frequent
+  library_size: 32
+  groups: 16
+  group_samples: 2000        # occurrences averaged for the grouping features; null = all
+  group_n_init: 20
+  group_seed: 0
+  similarity_weight: 1.0     # fill up by score - weight * similarity to the closest chosen skill
+
+rl:                          # library -> high-level policy (discrete SAC)
+  seed: 500
+  device: cpu
+  steps: 750000              # environment steps
+  discount: 0.995
+  discount_per: step         # skill = once per skill | step = discount ** (steps of the skill)
+  hidden: 256
+  layers: 4
+  activation: leaky_relu     # leaky_relu | relu
+  learning_rate: 0.0003
+  target_rate: 0.005         # Polyak rate of the target critics
+  grad_clip: 10.0
+  target_clip: 2000.0        # clamp of the TD target; null = off
+  target_entropy: 0.4        # share of the largest possible entropy, ln(library_size)
+  alpha_init: 0.1            # entropy temperature
+  alpha_min: 0.01
+  alpha_max: null
+  batch: 256
+  buffer: 1000000
+  update_every: 4            # environment steps per gradient update; null = one update per skill
+  warmup: 20000              # random skills and no updates before this many ...
+  warmup_unit: steps         # ... transitions in the buffer, or environment steps
+  hindsight: 0               # copies per transition with another goal; 0 = off
+  hindsight_first: false     # add the copies before or after the update that follows the last skill
+  log_every: 20000           # environment steps between two lines of training statistics
+
+evaluation:                  # always greedy and without reward shaping
+  every: 50000
+  episodes: 20               # during training
+  final_episodes: 50         # in the last `final_evaluations` evaluations and in evaluate.py
+  final_evaluations: 3       # results.json: final_success = mean of these, learning_speed = mean of all
+  seed: 900000
+  keep_checkpoints: 2        # one checkpoint is written at every evaluation; the newest ones are kept
+
+task:
+  # The report uses three sets of four subtasks:
+  #   [microwave, kettle, bottom burner, light switch]
+  #   [microwave, kettle, light switch, slide cabinet]
+  #   [kettle, bottom burner, top burner, slide cabinet]
+  subtasks: [microwave, kettle, bottom burner, light switch]
+  episode_steps: 500         # training episodes do not end when all subtasks are done
+  robot_noise: 0.01
+  object_noise: 0.0005
+  shaping_weight: 1.0        # potential = -weight * (sum over unfinished subtasks of |object - goal|
+  hand_weight: 0.5           #   + hand_weight * distance of the hand to the nearest unfinished start point)

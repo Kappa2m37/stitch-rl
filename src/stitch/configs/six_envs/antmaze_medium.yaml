@@ -1,0 +1,19 @@
+# AntMaze medium-diverse with the recipe of the ablations over six environments.
+# Other than ../antmaze.yaml: half-whitened tokens and discount per step.
+extends: ../antmaze
+
+tokenizer:
+  seed: 0
+  transform: whiten
+  whiten_strength: 0.5
+
+candidates:
+  length_rule: auto          # measured on these demonstrations: 6 to 10 steps
+
+eligibility:
+  max_fallen: null
+
+rl:
+  seed: 0
+  discount: 0.995
+  discount_per: step

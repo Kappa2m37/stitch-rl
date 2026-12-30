@@ -1,0 +1,10 @@
+# AntMaze (Gymnasium-Robotics), mujoco 3.17.0.
+#   conda env create -f envs/antmaze.yml && conda activate stitch-antmaze && pip install -e '.[dev]'
+name: stitch-antmaze
+channels:
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - -r antmaze-requirements.txt

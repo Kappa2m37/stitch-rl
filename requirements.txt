@@ -1,0 +1,8 @@
+# Keep in sync with the dependencies in pyproject.toml.
+numpy
+scipy
+scikit-learn
+torch
+gymnasium
+pyyaml
+matplotlib

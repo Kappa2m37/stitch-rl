@@ -1,0 +1,5 @@
+# OGBench cube-single, same recipe as pointmaze.yaml.
+extends: pointmaze
+
+demos:
+  dataset: cube-single-play-v0

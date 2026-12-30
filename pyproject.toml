@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stitch-rl"
+version = "1.0.0"
+description = "STITCH-RL: skill tokenization incorporating terminal-state consistency for handoffs"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [
+  { name = "Hao-En Mei" },
+  { name = "Chen-Yang Cheng" },
+  { name = "Jia-Hong Lin" },
+  { name = "Yan Wa Lung" },
+]
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "scikit-learn", "torch", "gymnasium", "pyyaml", "matplotlib"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+# AntSoccer Arena, PointMaze, Cube and Scene; use an environment of its own.
+ogbench = ["ogbench==1.2.2", "dm-control==1.0.20", "mujoco==3.1.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+stitch = ["configs/*.yaml", "configs/six_envs/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["sim: requires optional simulator dependencies"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["E402"]

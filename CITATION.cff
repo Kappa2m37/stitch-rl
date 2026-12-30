@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+type: software
+title: "STITCH-RL: Skill Tokenization Incorporating Terminal-state Consistency for Handoffs"
+authors:
+  - given-names: Hao-En
+    family-names: Mei
+  - given-names: Chen-Yang
+    family-names: Cheng
+  - given-names: Jia-Hong
+    family-names: Lin
+  - given-names: Yan Wa
+    family-names: Lung
+license: MIT
+repository-code: "https://github.com/Kappa2m37/stitch-rl"
+version: 1.0.0

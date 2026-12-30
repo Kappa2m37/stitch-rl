@@ -1,0 +1,18 @@
+# Franka Kitchen (Gymnasium-Robotics), mujoco 3.2.7. FrankaKitchen-v1 of gymnasium-robotics 1.4.2 does
+# not build with the mujoco 3.17.0 of envs/antmaze.yml (AssertionError in get_joint_qpos).
+#   conda env create -f envs/kitchen.yml && conda activate stitch-kitchen && pip install -e '.[dev]'
+name: stitch-kitchen
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.5.1+cu121   # CPU-only machines: torch==2.5.1 and no extra index
+      - mujoco==3.2.7
+      - gymnasium==1.4.0
+      - gymnasium-robotics==1.4.2
+      - minari[hdf5,hf]==0.5.3
+      - numpy==2.2.6
+      - scikit-learn==1.7.2

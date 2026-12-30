@@ -1,0 +1,107 @@
+# AntMaze medium-diverse (D4RL), settings of the main experiments.
+# The environment variable MINARI_DATASETS_PATH says where Minari keeps the data set.
+env: antmaze
+
+demos:
+  dataset: D4RL/antmaze/medium-diverse-v1
+  min_change: 0.5            # drop steps whose state change is below this share of the mean; null = keep all
+  min_segment: 6             # drop pieces with fewer actions than this
+
+tokenizer:                   # actions -> tokens
+  seed: 1001                 # k-means seed; every seed gives another pool of candidate skills
+  codes: 16                  # number of action tokens
+  transform: raw             # raw | smooth | whiten
+  smooth_window: 3           # smooth: number of steps in the centred moving average (odd)
+  whiten_strength: 1.0       # whiten: 1 = full whitening, 0.5 = half, 0 = none
+  whiten_shrinkage: 0.01     # whiten: pull of the covariance towards a multiple of the identity
+  decode: center             # action played for a token: the cluster centre, or the mean of all actions with this token (smooth has its own rule)
+  fit_on: all                # all = every demonstrated action, kept = only those that pass the demos filter (needed by smooth)
+  fit_samples: 200000        # k-means sees at most this many actions
+  n_init: 3
+  max_iter: 300
+
+bpe:                         # tokens -> vocabulary of token sequences
+  merges: 20000
+  min_count: 5               # stop when the most frequent pair is rarer than this
+
+candidates:                  # vocabulary -> candidate skills
+  length_rule: fixed         # fixed = min_length to max_length | auto = 13 to 15 if the demonstrations allow it (skills/length.py)
+  min_length: 6              # environment steps
+  max_length: 10
+  min_occurrences: 10
+  max_count: 1500            # candidates kept, in merge order
+  samples: 2000              # occurrences used per candidate for its statistics
+  sample_seed: 0
+
+eligibility:                 # which candidates may enter the library
+  mobility_percentile: 30    # keep candidates that move at least as far as this percentile; null = off
+  mobility_top: null         # or keep this many candidates that move farthest; null = off
+  mobility_samples: {ant: 2000}  # occurrences averaged per tracked object; null = all
+  max_fallen: 0.5            # drop candidates that start upside down in more than this share; null = off
+
+score:                       # which eligible candidates are preferred
+  name: handoff              # handoff | ach | achg | frequency | random
+  weight_f: 1.0              # bonus for frequent skills (F)
+  weight_d: 2.0              # penalty for spread-out end states (D)
+  weight_c: 2.0              # bonus for ending where many skills start (C)
+  weight_s: 2.0              # achg: bonus for spread-out start states (S)
+  reference_points: 30000    # C: number of skill starts that define "where skills start"
+  neighbors: 10              # C: k of the nearest-neighbour density
+  start_draw: own            # achg: S is measured on its own random occurrences, or on those of D (shared)
+  shuffle: eligible          # random: deal the handoff scores to the eligible candidates or to all
+  shuffle_draw: 0            # random: number of the shuffle (one tokenizer seed can have several)
+
+selection:                   # scored candidates -> library
+  rule: grouped              # grouped = best of every behaviour group, then fill up | longest = SaS baseline | most_frequent
+  library_size: 32
+  groups: 16
+  group_samples: 500         # occurrences averaged for the grouping features; null = all
+  group_n_init: 20
+  group_seed: 0
+  similarity_weight: 1.0     # fill up by score - weight * similarity to the closest chosen skill
+
+rl:                          # library -> high-level policy (discrete SAC)
+  seed: 76
+  device: cpu
+  steps: 4000000             # environment steps
+  discount: 0.99
+  discount_per: skill        # skill = once per skill | step = discount ** (steps of the skill)
+  hidden: 256
+  layers: 4
+  activation: leaky_relu     # leaky_relu | relu
+  learning_rate: 0.0003
+  target_rate: 0.005         # Polyak rate of the target critics
+  grad_clip: 10.0
+  target_clip: 2000.0        # clamp of the TD target; null = off
+  target_entropy: 0.1        # share of the largest possible entropy, ln(library_size)
+  alpha_init: 1.0            # entropy temperature
+  alpha_min: 0.01
+  alpha_max: null
+  batch: 4096
+  buffer: 1000000
+  update_every: null         # environment steps per gradient update; null = one update per skill
+  warmup: 5000               # random skills and no updates before this many ...
+  warmup_unit: transitions   # ... transitions in the buffer, or environment steps
+  hindsight: 4               # copies per transition with another goal; 0 = off
+  hindsight_first: true      # add the copies before or after the update that follows the last skill
+  log_every: 20000           # environment steps between two lines of training statistics
+
+evaluation:                  # always greedy and without reward shaping
+  every: 500000
+  episodes: 3                # per goal, during training
+  final_episodes: 20         # per goal, in the last `final_evaluations` evaluations and in evaluate.py
+  final_evaluations: 1       # results.json: final_success = mean of these, learning_speed = mean of all
+  seed: 900000
+  keep_checkpoints: 2        # one checkpoint is written at every evaluation; the newest ones are kept
+
+task:
+  start_cell: [1, 1]
+  goal_cells: [[2, 2], [3, 2], [3, 3], [3, 4], [4, 4], [4, 6], [6, 5]]  # evaluation goals
+  report_distance: 5         # the score averages the goals that are at least this many cells away
+  first_distance: 2          # curriculum: training goals start at this distance (cells) ...
+  frontier_probability: 0.5  # ... this share of the goals lies at the largest distance so far ...
+  frontier_window: 50        # ... which grows by one cell when, over this many frontier episodes ...
+  frontier_trials: 50        # ... (at least this many), ...
+  frontier_success: 0.5      # ... at least this share reached the goal
+  shaping_weight: 10.0       # potential = -weight * distance to the goal in cells
+  shaping_walls: false       # false = the distance ignores walls, as in all reported runs
